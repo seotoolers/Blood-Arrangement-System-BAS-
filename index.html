@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>بلڈ ڈونر نیٹ ورک — Blood Donor Network</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&family=Roboto+Mono:wght@400;500;700&family=Noto+Naskh+Arabic:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
+<style>
+  :root{
+    --bg:#160b0c;
+    --panel:#241315;
+    --panel2:#2e171a;
+    --line:#3d2124;
+    --crimson:#e0323c;
+    --crimson-dim:#7a1f24;
+    --gold:#d4a13d;
+    --text:#f2e9e6;
+    --muted:#ab8f8c;
+    --good:#5c9c6f;
+    --amber:#d6a13d;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; min-height:100vh;
+    background:
+      radial-gradient(circle at 85% -10%, rgba(224,50,60,0.10), transparent 45%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Noto Naskh Arabic','Roboto Mono',sans-serif;
+  }
+  header{
+    background:linear-gradient(180deg, var(--panel2), var(--panel));
+    border-bottom:3px solid var(--crimson);
+    padding:18px 16px 0;
+    position:sticky; top:0; z-index:20;
+  }
+  .brand{ display:flex; align-items:center; justify-content:center; gap:10px; }
+  .drop{ width:22px; height:26px; position:relative; }
+  .drop svg{ width:100%; height:100%; }
+  header h1{
+    font-family:'Noto Nastaliq Urdu', serif; font-size:26px; margin:0;
+    color:var(--crimson); font-weight:700;
+  }
+  header .sub{ text-align:center; color:var(--muted); font-size:12px; font-family:'Roboto Mono',monospace; direction:ltr; margin:2px 0 14px; }
+
+  nav{ display:flex; gap:6px; max-width:900px; margin:0 auto; padding:0 10px; overflow-x:auto; }
+  .nav-btn{
+    flex:0 0 auto; padding:10px 14px; border-radius:8px 8px 0 0; cursor:pointer;
+    background:var(--panel); color:var(--muted); border:1px solid var(--line); border-bottom:none;
+    font-family:'Noto Nastaliq Urdu',serif; font-size:15px; white-space:nowrap;
+  }
+  .nav-btn.active{ background:var(--panel2); color:var(--crimson); border-color:var(--crimson-dim); }
+
+  .wrap{
+    max-width:900px; margin:0 auto; background:var(--panel2);
+    border:1px solid var(--line); padding:22px 20px 40px; min-height:60vh;
+  }
+  .view{ display:none; }
+  .view.active{ display:block; animation:fade .2s ease; }
+  @keyframes fade{ from{opacity:0; transform:translateY(4px);} to{opacity:1;} }
+
+  h2{ font-family:'Noto Nastaliq Urdu',serif; color:var(--crimson); font-size:22px; margin:0 0 14px; }
+  h3{ font-family:'Noto Nastaliq Urdu',serif; color:var(--gold); font-size:17px; margin:22px 0 10px; }
+
+  label{ display:block; font-size:14px; color:var(--muted); margin:12px 0 5px; font-family:'Noto Nastaliq Urdu',serif; }
+  select, input, textarea{
+    width:100%; padding:11px 12px; border-radius:7px; border:1px solid var(--line);
+    background:var(--panel); color:var(--text); font-size:15px; font-family:inherit;
+  }
+  select:focus, input:focus, textarea:focus{ outline:2px solid var(--crimson); border-color:var(--crimson); }
+  .row2{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:560px){ .row2{grid-template-columns:1fr;} }
+
+  button{
+    padding:12px; border-radius:7px; border:none; cursor:pointer;
+    font-size:15px; font-family:'Noto Nastaliq Urdu',serif; font-weight:700;
+  }
+  .btn-primary{ background:var(--crimson); color:#fff; width:100%; margin-top:18px; }
+  .btn-outline{ background:transparent; color:var(--crimson); border:1px solid var(--crimson-dim); width:100%; margin-top:10px; }
+  .btn-gold{ background:var(--gold); color:#241313; }
+  .btn-sm{ padding:7px 12px; font-size:13px; width:auto; }
+  .btn-wa{ background:#25D366; color:#06210f; }
+  button:active{ transform:scale(0.98); }
+
+  .card-grid{ display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:16px 0; }
+  @media (max-width:560px){ .card-grid{grid-template-columns:1fr;} }
+  .choice-card{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:20px;
+    text-align:center; cursor:pointer; transition:border-color .15s;
+  }
+  .choice-card:hover{ border-color:var(--crimson); }
+  .choice-card .icon{ font-size:32px; }
+  .choice-card h3{ margin:8px 0 4px; }
+  .choice-card p{ color:var(--muted); font-size:13px; margin:0; }
+
+  .stats{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:16px 0; }
+  @media (max-width:560px){ .stats{grid-template-columns:1fr 1fr;} }
+  .stat{ background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px; text-align:center; }
+  .stat .num{ font-family:'Roboto Mono',monospace; font-size:24px; color:var(--crimson); font-weight:700; }
+  .stat .lbl{ font-size:12px; color:var(--muted); margin-top:4px; font-family:'Noto Nastaliq Urdu',serif; }
+
+  .bg-bars{ display:flex; flex-direction:column; gap:8px; margin:14px 0; }
+  .bg-bar-row{ display:grid; grid-template-columns:50px 1fr 40px; gap:8px; align-items:center; font-family:'Roboto Mono',monospace; font-size:13px; }
+  .bg-bar-track{ background:var(--panel); border:1px solid var(--line); border-radius:5px; height:14px; overflow:hidden; }
+  .bg-bar-fill{ height:100%; background:linear-gradient(90deg, var(--crimson-dim), var(--crimson)); }
+
+  .filters{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:14px; }
+  @media (max-width:560px){ .filters{grid-template-columns:1fr 1fr;} }
+
+  .donor-card{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:14px 16px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;
+  }
+  .donor-left{ display:flex; align-items:center; gap:12px; }
+  .rank-badge{
+    width:34px; height:34px; border-radius:50%; background:var(--line); color:var(--muted);
+    display:flex; align-items:center; justify-content:center; font-family:'Roboto Mono',monospace; font-weight:700; font-size:14px; flex:0 0 auto;
+  }
+  .rank-badge.gold{ background:var(--gold); color:#241313; }
+  .rank-badge.silver{ background:#c7c7c7; color:#241313; }
+  .rank-badge.bronze{ background:#b5652c; color:#241313; }
+  .bg-pill{
+    display:inline-block; background:var(--crimson-dim); color:#fff; border-radius:5px;
+    padding:3px 9px; font-family:'Roboto Mono',monospace; font-size:13px; font-weight:700;
+  }
+  .donor-meta{ font-size:12px; color:var(--muted); margin-top:3px; }
+  .donor-right{ display:flex; gap:8px; align-items:center; }
+  .elig-badge{ font-size:11px; padding:4px 8px; border-radius:12px; font-family:'Roboto Mono',monospace; }
+  .elig-yes{ background:rgba(92,156,111,0.15); color:var(--good); border:1px solid var(--good); }
+  .elig-no{ background:rgba(214,161,61,0.12); color:var(--amber); border:1px solid var(--amber); }
+  .loc-badge{ font-size:11px; padding:4px 8px; border-radius:12px; font-family:'Roboto Mono',monospace; background:rgba(139,150,160,0.12); color:var(--muted); border:1px solid var(--line); }
+  .loc-badge.fresh{ background:rgba(92,156,111,0.15); color:var(--good); border:1px solid var(--good); }
+  .btn-loc{ background:var(--panel); color:var(--gold); border:1px solid var(--gold); }
+  .sort-toggle{ display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+  .avatar{ width:40px; height:40px; border-radius:50%; object-fit:cover; border:2px solid var(--crimson-dim); flex:0 0 auto; }
+  .avatar-placeholder{ width:40px; height:40px; border-radius:50%; background:var(--panel); border:2px solid var(--line); display:flex; align-items:center; justify-content:center; font-family:'Roboto Mono',monospace; font-size:14px; color:var(--muted); flex:0 0 auto; }
+  .avatar-lg{ width:70px; height:70px; }
+  .photo-preview{ width:60px; height:60px; border-radius:50%; object-fit:cover; border:2px solid var(--crimson-dim); margin-top:8px; display:none; }
+
+  .seeker-card{ background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--crimson); border-radius:8px; padding:14px 16px; margin-bottom:10px; }
+  .urgency-tag{ font-size:11px; padding:3px 9px; border-radius:10px; font-family:'Roboto Mono',monospace; }
+  .urgency-emergency{ background:rgba(224,50,60,0.18); color:var(--crimson); border:1px solid var(--crimson); }
+  .urgency-week{ background:rgba(214,161,61,0.15); color:var(--amber); border:1px solid var(--amber); }
+  .urgency-planned{ background:rgba(139,150,160,0.12); color:var(--muted); border:1px solid var(--muted); }
+
+  .empty{ text-align:center; color:var(--muted); padding:30px 10px; font-family:'Noto Nastaliq Urdu',serif; }
+  .toast{
+    position:fixed; bottom:22px; left:50%; transform:translateX(-50%) translateY(20px);
+    background:var(--good); color:#0d1a10; padding:10px 20px; border-radius:20px;
+    font-family:'Noto Nastaliq Urdu',serif; font-size:15px; opacity:0; pointer-events:none;
+    transition:opacity .25s, transform .25s; z-index:50;
+  }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+  .note{ font-size:12px; color:var(--muted); text-align:center; margin-top:18px; font-family:'Roboto Mono',monospace; }
+  .link-plain{ color:var(--muted); text-decoration:underline; cursor:pointer; font-size:13px; }
+  hr{ border:none; border-top:1px solid var(--line); margin:20px 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="drop"><svg viewBox="0 0 24 28" fill="none"><path d="M12 2C12 2 3 13 3 19a9 9 0 0018 0C21 13 12 2 12 2z" fill="#e0323c"/></svg></div>
+    <h1>بلڈ ڈونر نیٹ ورک</h1>
+  </div>
+  <div class="sub">Blood Donor Network — Connecting Donors &amp; Seekers</div>
+  <nav>
+    <div class="nav-btn active" data-view="home">ہوم</div>
+    <div class="nav-btn" data-view="register">رجسٹریشن</div>
+    <div class="nav-btn" data-view="login">لاگ ان</div>
+    <div class="nav-btn" data-view="directory">ڈائریکٹری</div>
+    <div class="nav-btn" data-view="ranking">رینکنگ</div>
+    <div class="nav-btn" data-view="seekers">درخواستیں</div>
+  </nav>
+</header>
+
+<div class="wrap">
+
+  <!-- HOME -->
+  <div class="view active" id="view-home">
+    <h2>خون کا عطیہ، زندگی کا تحفہ</h2>
+    <div class="stats" id="home-stats"></div>
+    <h3>بلڈ گروپ کے لحاظ سے ڈونرز</h3>
+    <div class="bg-bars" id="home-bg-bars"></div>
+    <div class="card-grid" style="margin-top:20px;">
+      <div class="choice-card" onclick="goto('register'); selectRole('donor');">
+        <div class="icon">🩸</div>
+        <h3>ڈونر بنیں</h3>
+        <p>Register as a blood donor</p>
+      </div>
+      <div class="choice-card" onclick="goto('register'); selectRole('seeker');">
+        <div class="icon">🏥</div>
+        <h3>خون درکار ہے</h3>
+        <p>Register as a blood seeker</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- REGISTER -->
+  <div class="view" id="view-register">
+    <h2>رجسٹریشن</h2>
+    <div class="card-grid">
+      <div class="choice-card" id="role-donor-card" onclick="selectRole('donor')">
+        <div class="icon">🩸</div><h3>ڈونر (Donor)</h3><p>I can donate blood</p>
+      </div>
+      <div class="choice-card" id="role-seeker-card" onclick="selectRole('seeker')">
+        <div class="icon">🏥</div><h3>سیکر (Seeker)</h3><p>I need blood</p>
+      </div>
+    </div>
+
+    <div id="donor-form" style="display:none;">
+      <hr>
+      <h3>ڈونر رجسٹریشن فارم</h3>
+      <label>پورا نام (Full Name)</label>
+      <input type="text" id="d-name">
+      <div class="row2">
+        <div>
+          <label>بلڈ گروپ (Blood Group)</label>
+          <select id="d-bg">
+            <option>A+</option><option>A-</option><option>B+</option><option>B-</option>
+            <option>AB+</option><option>AB-</option><option>O+</option><option>O-</option>
+          </select>
+        </div>
+        <div>
+          <label>شہر / علاقہ (City / Area)</label>
+          <input type="text" id="d-city" placeholder="مثلاً Lahore, Model Town">
+        </div>
+      </div>
+      <label>فون نمبر (Phone Number)</label>
+      <input type="tel" id="d-phone" placeholder="03XXXXXXXXX">
+      <label>واٹس ایپ نمبر (WhatsApp Number, اگر مختلف ہو)</label>
+      <input type="tel" id="d-whatsapp" placeholder="فون جیسا ہی ہونے پر خالی چھوڑ دیں">
+      <label>مکمل پتہ (Address)</label>
+      <input type="text" id="d-address">
+      <label>پچھلے عطیہ کی تاریخ (Last Donation Date — اگر پہلی بار ہے تو خالی چھوڑیں)</label>
+      <input type="date" id="d-lastdate">
+      <label>تصویر (Photo, اختیاری)</label>
+      <input type="file" id="d-photo" accept="image/*" onchange="previewPhoto('d-photo','d-photo-preview')">
+      <img id="d-photo-preview" class="photo-preview">
+      <button class="btn-primary" onclick="registerDonor()">رجسٹر کریں</button>
+    </div>
+
+    <div id="seeker-form" style="display:none;">
+      <hr>
+      <h3>سیکر رجسٹریشن فارم</h3>
+      <label>پورا نام (Patient / Contact Name)</label>
+      <input type="text" id="s-name">
+      <div class="row2">
+        <div>
+          <label>مطلوبہ بلڈ گروپ (Blood Group Needed)</label>
+          <select id="s-bg">
+            <option>A+</option><option>A-</option><option>B+</option><option>B-</option>
+            <option>AB+</option><option>AB-</option><option>O+</option><option>O-</option>
+          </select>
+        </div>
+        <div>
+          <label>نوعیت (Urgency)</label>
+          <select id="s-urgency">
+            <option value="emergency">ایمرجنسی (Emergency)</option>
+            <option value="week">اس ہفتے (Within a week)</option>
+            <option value="planned">منصوبہ بند (Planned)</option>
+          </select>
+        </div>
+      </div>
+      <label>فون نمبر (Phone Number)</label>
+      <input type="tel" id="s-phone" placeholder="03XXXXXXXXX">
+      <label>ہسپتال / شہر (Hospital / City)</label>
+      <input type="text" id="s-hospital">
+      <label>تفصیل (Message, اختیاری)</label>
+      <textarea id="s-message" rows="2"></textarea>
+      <label>تصویر (Photo, اختیاری)</label>
+      <input type="file" id="s-photo" accept="image/*" onchange="previewPhoto('s-photo','s-photo-preview')">
+      <img id="s-photo-preview" class="photo-preview">
+      <button class="btn-primary" onclick="registerSeeker()">درخواست جمع کریں</button>
+    </div>
+  </div>
+
+  <!-- LOGIN -->
+  <div class="view" id="view-login">
+    <h2>لاگ ان</h2>
+    <label>اپنا فون نمبر درج کریں (Enter your phone number)</label>
+    <input type="tel" id="login-phone" placeholder="03XXXXXXXXX">
+    <button class="btn-primary" onclick="doLogin()">لاگ ان کریں</button>
+    <div id="login-result" style="margin-top:20px;"></div>
+  </div>
+
+  <!-- DIRECTORY -->
+  <div class="view" id="view-directory">
+    <h2>ڈونر ڈائریکٹری</h2>
+    <div class="filters">
+      <select id="dir-bg"><option value="">تمام گروپس</option></select>
+      <select id="dir-city"><option value="">تمام شہر</option></select>
+      <select id="dir-elig">
+        <option value="">تمام ڈونرز</option>
+        <option value="yes">ابھی دستیاب (Eligible now)</option>
+      </select>
+    </div>
+    <div class="sort-toggle">
+      <button class="btn-sm btn-loc" onclick="findNearMe()">📍 میرے قریب ترین ڈونرز دکھائیں</button>
+      <span class="note" id="near-me-status" style="margin:0;"></span>
+    </div>
+    <div id="directory-list"></div>
+  </div>
+
+  <!-- RANKING -->
+  <div class="view" id="view-ranking">
+    <h2>ٹاپ ڈونرز — رینکنگ</h2>
+    <div id="ranking-list"></div>
+  </div>
+
+  <!-- SEEKERS -->
+  <div class="view" id="view-seekers">
+    <h2>خون کی درخواستیں</h2>
+    <div class="filters" style="grid-template-columns:1fr 1fr;">
+      <select id="seek-bg"><option value="">تمام گروپس</option></select>
+      <select id="seek-urgency">
+        <option value="">تمام</option>
+        <option value="emergency">ایمرجنسی</option>
+        <option value="week">اس ہفتے</option>
+        <option value="planned">منصوبہ بند</option>
+      </select>
+    </div>
+    <div id="seekers-list"></div>
+  </div>
+
+  <div class="note">رابطہ نمبر تمام صارفین کو نظر آتے ہیں — Contact numbers are visible to all visitors of this page.</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyB2sssZ7K2atFXFOVflLjPXwhyiICPGHuA",
+  authDomain: "bloodmanagementmwi.firebaseapp.com",
+  projectId: "bloodmanagementmwi",
+  storageBucket: "bloodmanagementmwi.firebasestorage.app",
+  messagingSenderId: "245798581768",
+  appId: "1:245798581768:web:6d298a719ef37749a9c3bd"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+let donors = [];
+let seekers = [];
+let currentRole = null;
+const DAYS_BETWEEN_DONATIONS = 90;
+
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function digitsOnly(s){ return (s||'').replace(/\D/g,''); }
+
+function resizeImage(file, maxDim=150, quality=0.6){
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        let w = img.width, h = img.height;
+        if(w > h){ if(w > maxDim){ h = Math.round(h * maxDim/w); w = maxDim; } }
+        else { if(h > maxDim){ w = Math.round(w * maxDim/h); h = maxDim; } }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function previewPhoto(inputId, imgId){
+  const input = document.getElementById(inputId);
+  const img = document.getElementById(imgId);
+  if(!input.files[0]) return;
+  const dataUrl = await resizeImage(input.files[0]);
+  img.src = dataUrl;
+  img.style.display = 'inline-block';
+  input.dataset.compressed = dataUrl;
+}
+
+function avatarHtml(photo, name, size='avatar'){
+  if(photo) return `<img src="${photo}" class="${size}">`;
+  const initial = (name||'?').trim().charAt(0).toUpperCase();
+  return `<div class="${size==='avatar-lg'?'avatar-placeholder avatar-lg':'avatar-placeholder'}">${initial}</div>`;
+}
+function daysBetween(d1, d2){ return Math.round((new Date(d2) - new Date(d1)) / 86400000); }
+
+function nextEligibleDate(lastDate){
+  if(!lastDate) return null;
+  const d = new Date(lastDate);
+  d.setDate(d.getDate() + DAYS_BETWEEN_DONATIONS);
+  return d.toISOString().slice(0,10);
+}
+function isEligible(donor){
+  if(!donor.lastDonationDate) return true;
+  return daysBetween(todayStr(), nextEligibleDate(donor.lastDonationDate)) <= 0;
+}
+function eligLabel(donor){
+  if(isEligible(donor)) return '<span class="elig-badge elig-yes">ابھی دستیاب</span>';
+  const d = daysBetween(todayStr(), nextEligibleDate(donor.lastDonationDate));
+  return `<span class="elig-badge elig-no">${d} دن باقی</span>`;
+}
+function waLink(phone){ return `https://wa.me/92${digitsOnly(phone).replace(/^0/,'')}`; }
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2000);
+}
+
+function initFirestoreListeners(){
+  db.collection('donors').onSnapshot((snapshot) => {
+    donors = snapshot.docs.map(doc => doc.data());
+    renderAll();
+    if(pendingLoginPhone) refreshLoginView();
+  }, (err) => showToast('Sync error: ' + err.message));
+
+  db.collection('seekers').onSnapshot((snapshot) => {
+    seekers = snapshot.docs.map(doc => doc.data());
+    renderAll();
+    if(pendingLoginPhone) refreshLoginView();
+  }, (err) => showToast('Sync error: ' + err.message));
+}
+
+async function writeDonor(d){
+  try{ await db.collection('donors').doc(String(d.id)).set(d); }
+  catch(e){ showToast('محفوظ کرنے میں مسئلہ: ' + e.message); }
+}
+async function writeSeeker(s){
+  try{ await db.collection('seekers').doc(String(s.id)).set(s); }
+  catch(e){ showToast('محفوظ کرنے میں مسئلہ: ' + e.message); }
+}
+async function updateDonorFields(id, fields){
+  try{ await db.collection('donors').doc(String(id)).update(fields); }
+  catch(e){ showToast('اپ ڈیٹ میں مسئلہ: ' + e.message); }
+}
+
+// --- Navigation ---
+function goto(view){
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active', b.dataset.view===view));
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+view).classList.add('active');
+  if(view==='directory'||view==='ranking'||view==='seekers'||view==='home') renderAll();
+}
+document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click', ()=>goto(b.dataset.view)));
+
+function selectRole(role){
+  currentRole = role;
+  document.getElementById('donor-form').style.display = role==='donor' ? 'block' : 'none';
+  document.getElementById('seeker-form').style.display = role==='seeker' ? 'block' : 'none';
+  document.getElementById('role-donor-card').style.borderColor = role==='donor' ? 'var(--crimson)' : 'var(--line)';
+  document.getElementById('role-seeker-card').style.borderColor = role==='seeker' ? 'var(--crimson)' : 'var(--line)';
+}
+
+// --- Registration ---
+function registerDonor(){
+  const phone = digitsOnly(document.getElementById('d-phone').value);
+  const name = document.getElementById('d-name').value.trim();
+  if(!name || phone.length < 10){ showToast('براہ کرم نام اور درست فون نمبر درج کریں'); return; }
+  if(donors.find(d=>d.phone===phone)){ showToast('یہ نمبر پہلے سے رجسٹرڈ ہے'); return; }
+  const lastDate = document.getElementById('d-lastdate').value || null;
+  const donorObj = {
+    id: Date.now(), name, bloodGroup: document.getElementById('d-bg').value,
+    city: document.getElementById('d-city').value.trim(),
+    phone, whatsapp: digitsOnly(document.getElementById('d-whatsapp').value) || phone,
+    address: document.getElementById('d-address').value.trim(),
+    lastDonationDate: lastDate,
+    donationCount: lastDate ? 1 : 0,
+    photo: document.getElementById('d-photo').dataset.compressed || null,
+    registeredOn: todayStr()
+  };
+  writeDonor(donorObj);
+  showToast('ڈونر رجسٹریشن مکمل ہو گئی!');
+  ['d-name','d-city','d-phone','d-whatsapp','d-address','d-lastdate'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('d-photo').value = '';
+  delete document.getElementById('d-photo').dataset.compressed;
+  document.getElementById('d-photo-preview').style.display = 'none';
+}
+
+function registerSeeker(){
+  const phone = digitsOnly(document.getElementById('s-phone').value);
+  const name = document.getElementById('s-name').value.trim();
+  if(!name || phone.length < 10){ showToast('براہ کرم نام اور درست فون نمبر درج کریں'); return; }
+  const seekerObj = {
+    id: Date.now(), name, bloodGroup: document.getElementById('s-bg').value,
+    urgency: document.getElementById('s-urgency').value, phone,
+    hospital: document.getElementById('s-hospital').value.trim(),
+    message: document.getElementById('s-message').value.trim(),
+    photo: document.getElementById('s-photo').dataset.compressed || null,
+    date: todayStr()
+  };
+  writeSeeker(seekerObj);
+  showToast('درخواست جمع ہو گئی!');
+  ['s-name','s-phone','s-hospital','s-message'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('s-photo').value = '';
+  delete document.getElementById('s-photo').dataset.compressed;
+  document.getElementById('s-photo-preview').style.display = 'none';
+}
+
+// --- Login ---
+let pendingLoginPhone = null;
+function doLogin(){
+  pendingLoginPhone = digitsOnly(document.getElementById('login-phone').value);
+  refreshLoginView();
+}
+function refreshLoginView(){
+  const phone = pendingLoginPhone;
+  const donor = donors.find(d=>d.phone===phone);
+  const seeker = seekers.find(s=>s.phone===phone);
+  const box = document.getElementById('login-result');
+  if(donor){
+    box.innerHTML = donorDashboard(donor);
+  } else if(seeker){
+    box.innerHTML = `<div class="seeker-card"><div style="display:flex; gap:12px; align-items:center;">${avatarHtml(seeker.photo, seeker.name, 'avatar-lg')}<div><h3 style="margin:0;">${seeker.name}</h3>
+      <p>بلڈ گروپ: <span class="bg-pill">${seeker.bloodGroup}</span> | ہسپتال: ${seeker.hospital||'-'}</p>
+      <p class="donor-meta">درخواست کی تاریخ: ${seeker.date}</p></div></div></div>`;
+  } else {
+    box.innerHTML = `<div class="empty">یہ نمبر رجسٹرڈ نہیں۔ براہ کرم پہلے رجسٹر کریں۔</div>`;
+  }
+}
+
+function donorDashboard(donor){
+  const elig = isEligible(donor);
+  const loc = donor.location;
+  const locStatus = loc
+    ? `<span class="loc-badge fresh">لوکیشن شیئر ہے — ${timeAgo(loc.updatedAt)}</span>`
+    : `<span class="loc-badge">لوکیشن شیئر نہیں کی گئی</span>`;
+  return `
+    <div class="donor-card">
+      <div class="donor-left">
+        ${avatarHtml(donor.photo, donor.name, 'avatar-lg')}
+        <div class="rank-badge">${donor.donationCount}</div>
+        <div>
+          <strong>${donor.name}</strong> <span class="bg-pill">${donor.bloodGroup}</span>
+          <div class="donor-meta">${donor.city||'-'} | کل عطیات: ${donor.donationCount}</div>
+          <div class="donor-meta">آخری عطیہ: ${donor.lastDonationDate||'کبھی نہیں'}</div>
+        </div>
+      </div>
+      <div class="donor-right">${eligLabel(donor)}</div>
+    </div>
+    ${elig ? `<button class="btn-primary" onclick="logDonation(${donor.id})">آج عطیہ دیا — Log Donation</button>`
+           : `<div class="note">اگلا ممکنہ عطیہ: ${nextEligibleDate(donor.lastDonationDate)}</div>`}
+    <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--line);">
+      <label>تصویر تبدیل کریں (Update Photo)</label>
+      <input type="file" id="dash-photo" accept="image/*" onchange="updateDonorPhoto(${donor.id})">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        ${locStatus}
+        <div style="display:flex; gap:8px;">
+          <button class="btn-sm btn-loc" onclick="shareMyLocation(${donor.id})">لوکیشن شیئر / اپ ڈیٹ کریں</button>
+          ${loc ? `<button class="btn-sm btn-danger" onclick="stopSharingLocation(${donor.id})">بند کریں</button>` : ''}
+        </div>
+      </div>
+      <div class="note" style="margin-top:8px;">صرف تخمینی فاصلہ سیکرز کو نظر آئے گا، آپ کا درست پتہ نہیں — Seekers see approximate distance only, never your exact address.</div>
+    </div>
+  `;
+}
+
+function timeAgo(iso){
+  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if(mins < 1) return 'ابھی';
+  if(mins < 60) return mins + ' منٹ پہلے';
+  const hrs = Math.round(mins/60);
+  if(hrs < 24) return hrs + ' گھنٹے پہلے';
+  return Math.round(hrs/24) + ' دن پہلے';
+}
+
+function haversineKm(lat1, lon1, lat2, lon2){
+  const R = 6371, dLat = (lat2-lat1)*Math.PI/180, dLon = (lon2-lon1)*Math.PI/180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function shareMyLocation(donorId){
+  if(!navigator.geolocation){ showToast('یہ براؤزر لوکیشن سپورٹ نہیں کرتا'); return; }
+  showToast('لوکیشن حاصل کی جا رہی ہے...');
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const d = donors.find(x=>x.id===donorId);
+      if(!d) return;
+      // Rounded to ~110m precision to protect exact address
+      d.location = {
+        lat: Math.round(pos.coords.latitude * 1000) / 1000,
+        lng: Math.round(pos.coords.longitude * 1000) / 1000,
+        updatedAt: new Date().toISOString()
+      };
+      updateDonorFields(d.id, { location: d.location });
+      showToast('لوکیشن شیئر ہو گئی!');
+      document.getElementById('login-result').innerHTML = donorDashboard(d);
+    },
+    (err) => { showToast('لوکیشن حاصل نہ ہو سکی — اجازت دیں (permission needed)'); },
+    { enableHighAccuracy:true, timeout:10000 }
+  );
+}
+
+function stopSharingLocation(donorId){
+  const d = donors.find(x=>x.id===donorId);
+  if(!d) return;
+  delete d.location;
+  updateDonorFields(donorId, { location: firebase.firestore.FieldValue.delete() });
+  showToast('لوکیشن شیئرنگ بند کر دی گئی');
+  document.getElementById('login-result').innerHTML = donorDashboard(d);
+}
+
+async function updateDonorPhoto(donorId){
+  const input = document.getElementById('dash-photo');
+  if(!input.files[0]) return;
+  const d = donors.find(x=>x.id===donorId);
+  if(!d) return;
+  d.photo = await resizeImage(input.files[0]);
+  updateDonorFields(d.id, { photo: d.photo });
+  showToast('تصویر اپ ڈیٹ ہو گئی!');
+  document.getElementById('login-result').innerHTML = donorDashboard(d);
+}
+
+function logDonation(id){
+  const d = donors.find(x=>x.id===id);
+  if(!d) return;
+  d.lastDonationDate = todayStr();
+  d.donationCount = (d.donationCount||0) + 1;
+  updateDonorFields(id, { lastDonationDate: d.lastDonationDate, donationCount: d.donationCount });
+  showToast('شکریہ! عطیہ ریکارڈ ہو گیا');
+  document.getElementById('login-result').innerHTML = donorDashboard(d);
+}
+
+// --- Directory ---
+function fillSelect(id, values, allLabel){
+  const sel = document.getElementById(id);
+  const keep = sel.value;
+  sel.innerHTML = `<option value="">${allLabel}</option>` + values.map(v=>`<option value="${v}">${v}</option>`).join('');
+  sel.value = keep;
+}
+
+let seekerLocation = null;
+
+function findNearMe(){
+  if(!navigator.geolocation){ showToast('یہ براؤزر لوکیشن سپورٹ نہیں کرتا'); return; }
+  document.getElementById('near-me-status').textContent = 'لوکیشن حاصل کی جا رہی ہے...';
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      seekerLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      document.getElementById('near-me-status').textContent = 'قریب ترین ڈونرز فہرست میں اوپر ہیں';
+      renderDirectory();
+    },
+    (err) => { document.getElementById('near-me-status').textContent = 'لوکیشن حاصل نہ ہو سکی'; },
+    { enableHighAccuracy:true, timeout:10000 }
+  );
+}
+
+function renderDirectory(){
+  fillSelect('dir-bg', [...new Set(donors.map(d=>d.bloodGroup))].sort(), 'تمام گروپس');
+  fillSelect('dir-city', [...new Set(donors.map(d=>d.city).filter(Boolean))].sort(), 'تمام شہر');
+  const bg = document.getElementById('dir-bg').value;
+  const city = document.getElementById('dir-city').value;
+  const eligFilter = document.getElementById('dir-elig').value;
+  let list = donors.filter(d =>
+    (!bg || d.bloodGroup===bg) && (!city || d.city===city) &&
+    (!eligFilter || isEligible(d))
+  );
+
+  if(seekerLocation){
+    list = list.map(d => ({ ...d,
+      distanceKm: d.location ? haversineKm(seekerLocation.lat, seekerLocation.lng, d.location.lat, d.location.lng) : null
+    })).sort((a,b) => {
+      if(a.distanceKm===null && b.distanceKm===null) return b.donationCount - a.donationCount;
+      if(a.distanceKm===null) return 1;
+      if(b.distanceKm===null) return -1;
+      return a.distanceKm - b.distanceKm;
+    });
+  } else {
+    list = list.sort((a,b)=> b.donationCount - a.donationCount);
+  }
+
+  const box = document.getElementById('directory-list');
+  if(list.length===0){ box.innerHTML = `<div class="empty">کوئی ڈونر نہیں ملا</div>`; return; }
+  box.innerHTML = list.map(d => `
+    <div class="donor-card">
+      <div class="donor-left">
+        ${avatarHtml(d.photo, d.name)}
+        <div class="rank-badge">${d.donationCount}</div>
+        <div>
+          <strong>${d.name}</strong> <span class="bg-pill">${d.bloodGroup}</span>
+          <div class="donor-meta">${d.city||'-'} | ${d.phone}</div>
+          ${d.distanceKm!==undefined && d.distanceKm!==null ? `<div class="donor-meta">📍 تقریباً ${d.distanceKm.toFixed(1)} کلومیٹر دور — ${timeAgo(d.location.updatedAt)}</div>` : (seekerLocation ? `<div class="donor-meta">📍 لوکیشن شیئر نہیں کی گئی</div>` : '')}
+        </div>
+      </div>
+      <div class="donor-right">
+        ${eligLabel(d)}
+        <a href="${waLink(d.whatsapp||d.phone)}" target="_blank"><button class="btn-sm btn-wa">WhatsApp</button></a>
+        <a href="tel:${d.phone}"><button class="btn-sm btn-gold">Call</button></a>
+      </div>
+    </div>`).join('');
+}
+
+// --- Ranking ---
+function renderRanking(){
+  const list = [...donors].sort((a,b)=> b.donationCount - a.donationCount);
+  const box = document.getElementById('ranking-list');
+  if(list.length===0){ box.innerHTML = `<div class="empty">ابھی کوئی ڈونر رجسٹرڈ نہیں</div>`; return; }
+  box.innerHTML = list.map((d,i) => {
+    const cls = i===0?'gold':i===1?'silver':i===2?'bronze':'';
+    return `
+    <div class="donor-card">
+      <div class="donor-left">
+        ${avatarHtml(d.photo, d.name)}
+        <div class="rank-badge ${cls}">${i+1}</div>
+        <div>
+          <strong>${d.name}</strong> <span class="bg-pill">${d.bloodGroup}</span>
+          <div class="donor-meta">${d.city||'-'} | کل عطیات: ${d.donationCount}</div>
+        </div>
+      </div>
+      <div class="donor-right">${eligLabel(d)}</div>
+    </div>`;
+  }).join('');
+}
+
+// --- Seekers list ---
+function renderSeekers(){
+  fillSelect('seek-bg', [...new Set(seekers.map(s=>s.bloodGroup))].sort(), 'تمام گروپس');
+  const bg = document.getElementById('seek-bg').value;
+  const urgency = document.getElementById('seek-urgency').value;
+  let list = seekers.filter(s => (!bg || s.bloodGroup===bg) && (!urgency || s.urgency===urgency))
+    .sort((a,b)=> b.date.localeCompare(a.date));
+  const urgencyLabel = {emergency:'ایمرجنسی', week:'اس ہفتے', planned:'منصوبہ بند'};
+  const urgencyCls = {emergency:'urgency-emergency', week:'urgency-week', planned:'urgency-planned'};
+  const box = document.getElementById('seekers-list');
+  if(list.length===0){ box.innerHTML = `<div class="empty">کوئی درخواست موجود نہیں</div>`; return; }
+  box.innerHTML = list.map(s => `
+    <div class="seeker-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div style="display:flex; gap:12px; align-items:center;">
+          ${avatarHtml(s.photo, s.name)}
+          <div>
+            <strong>${s.name}</strong> <span class="bg-pill">${s.bloodGroup}</span>
+            <span class="urgency-tag ${urgencyCls[s.urgency]}">${urgencyLabel[s.urgency]}</span>
+            <div class="donor-meta">${s.hospital||'-'} | ${s.date}</div>
+            ${s.message ? `<div class="donor-meta">"${s.message}"</div>` : ''}
+          </div>
+        </div>
+        <div>
+          <a href="${waLink(s.phone)}" target="_blank"><button class="btn-sm btn-wa">WhatsApp</button></a>
+          <a href="tel:${s.phone}"><button class="btn-sm btn-gold">Call</button></a>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+// --- Home ---
+function renderHome(){
+  const totalDonors = donors.length;
+  const totalSeekers = seekers.length;
+  const eligibleNow = donors.filter(isEligible).length;
+  document.getElementById('home-stats').innerHTML = `
+    <div class="stat"><div class="num">${totalDonors}</div><div class="lbl">کل ڈونرز</div></div>
+    <div class="stat"><div class="num">${eligibleNow}</div><div class="lbl">ابھی دستیاب</div></div>
+    <div class="stat"><div class="num">${totalSeekers}</div><div class="lbl">درخواستیں</div></div>
+  `;
+  const groups = ['A+','A-','B+','B-','AB+','AB-','O+','O-'];
+  const max = Math.max(1, ...groups.map(g=>donors.filter(d=>d.bloodGroup===g).length));
+  document.getElementById('home-bg-bars').innerHTML = groups.map(g=>{
+    const count = donors.filter(d=>d.bloodGroup===g).length;
+    return `<div class="bg-bar-row"><div>${g}</div>
+      <div class="bg-bar-track"><div class="bg-bar-fill" style="width:${(count/max*100)}%"></div></div>
+      <div style="text-align:left;">${count}</div></div>`;
+  }).join('');
+}
+
+function renderAll(){ renderHome(); renderDirectory(); renderRanking(); renderSeekers(); }
+
+initFirestoreListeners();
+</script>
+</body>
+</html>
